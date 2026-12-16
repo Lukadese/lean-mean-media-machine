@@ -100,6 +100,9 @@
     state: mounted
   loop: "{{ data_disks }}"
 
+# On machines without a dedicated data disk (e.g. a single OS disk on LVM)
+# data_disks is empty: /mnt/storage then stays a plain directory on the root
+# filesystem instead of a MergerFS pool.
 - name: Configure the MergerFS pool
   ansible.posix.mount:
     path: "{{ storage_merged }}"
@@ -110,6 +113,7 @@
       fsname=mergerfs,cache.files=partial,dropcacheonclose=true,category.create=epmfs,{{
       data_disks | map(attribute='path') | map('regex_replace', '^', 'x-systemd.requires-mounts-for=') | join(',') }}
     state: mounted
+  when: data_disks | length > 0
 
 - name: Create the scripts directory
   ansible.builtin.file:
