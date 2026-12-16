@@ -1,116 +1,58 @@
 ---
-timezone: "Europe/Brussels"
-puid: "1000"
-pgid: "1000"
+timezone: "Etc/UTC"
+puid: "1001"
+pgid: "1001"
 appdata_dir: "/opt/appdata"
 storage_merged: "/mnt/storage"
 
 # Local subnet so Gluetun allows access to the WebUIs from your LAN.
-# Change this to match your home network's subnet.
-lan_subnet: "192.168.1.0/24"
+lan_subnet: "10.0.0.0/24"
 
 # --- Services ---
-# Optional services to enable. Remove a profile to skip its container(s):
-#   iptv        -> Dispatcharr
-#   management  -> Portainer
-#   logs        -> Dozzle
-compose_profiles: [iptv, management, logs]
+# Optional services: iptv -> Dispatcharr, management -> Portainer, logs -> Dozzle
+compose_profiles: [management, logs]
 
-# Intel QuickSync hardware transcoding for Jellyfin. Set to false on VMs,
-# cloud instances or machines without an Intel iGPU — mapping the missing
-# /dev/dri device would otherwise prevent Jellyfin from starting.
+# Intel QuickSync for Jellyfin (auto-detected; false on VMs / no Intel iGPU).
 hw_transcoding: true
 
 # --- VPN (Gluetun) ---
 # Every key in this dict is passed to the Gluetun container as an environment
-# variable, so any provider/protocol from the Gluetun wiki works:
-# https://github.com/qdm12/gluetun-wiki
-# Keep the secret values in the vault.
-# ProtonVPN Free users: add   FREE_ONLY: "on"   so only free servers are used,
-# and note that Proton needs its separate OpenVPN credentials (found in your
-# Proton account), not your account password.
+# variable — any provider/protocol from https://github.com/qdm12/gluetun-wiki works.
 gluetun_env:
   VPN_SERVICE_PROVIDER: "{{ vault_vpn_provider }}"
   OPENVPN_USER: "{{ vault_vpn_user }}"
   OPENVPN_PASSWORD: "{{ vault_vpn_password }}"
-  # Refresh the VPN server list daily — without this, endpoints slowly go
-  # stale between deploys and the VPN eventually fails to connect.
   UPDATER_PERIOD: "24h"
-# WireGuard example (replace the block above):
-# gluetun_env:
-#   VPN_SERVICE_PROVIDER: "{{ vault_vpn_provider }}"
-#   VPN_TYPE: "wireguard"
-#   WIREGUARD_PRIVATE_KEY: "{{ vault_wireguard_private_key }}"
-#   WIREGUARD_ADDRESSES: "{{ vault_wireguard_addresses }}"
-#   UPDATER_PERIOD: "24h"
 
 # --- Storage ---
-# The data disks that make up the MergerFS pool at /mnt/storage.
-# One entry per disk — works with a single disk or with many.
-# Look the UUIDs up with 'blkid'. 'fstype' is optional and defaults to ext4.
-data_disks:
-  - id: "UUID=1111-2222-3333-4444"
-    path: "/mnt/disk1"
-  - id: "UUID=5555-6666-7777-8888"
-    path: "/mnt/disk2"
-    # fstype: xfs
+# One entry per data disk. 'fstype' is optional and defaults to ext4.
+# Cybrina's only disk is the OS disk (LVM under /), so there is no dedicated
+# data disk: the pool runs as a plain directory at /mnt/storage on the root
+# filesystem. Add real disks here later (UUIDs via 'blkid') to re-enable
+# MergerFS.
+data_disks: []
 
-# --- SnapRAID parity (optional, recommended with 2+ data disks) ---
-# MergerFS has no redundancy: when a data disk dies, the media on it is gone
-# (the *arr apps can re-download it, but that takes a while). Dedicate one
-# disk as parity and SnapRAID can rebuild a failed data disk instead.
-# Rules: the parity disk must be at least as large as your largest data disk,
-# it must NOT be listed under data_disks, and it should be empty.
-# Fill this list and redeploy to enable; leave empty to skip. 'fstype' is
-# optional and defaults to ext4.
+# --- SnapRAID parity (optional) ---
 snapraid_parity_disks: []
-#  - id: "UUID=AAAA-BBBB-CCCC-DDDD"
-#    path: "/mnt/parity1"
 
 # --- Backups ---
-# Set to false on machines without any backup target. This disables the
-# backup/restore scripts and the cron schedule entirely.
-backup_enabled: true
+backup_enabled: false
 
-# Where Restic stores the backups. Any Restic backend works, for example:
-#   Local/USB drive:  "/mnt/usb-backup/restic-repo"  (also configure backup_usb below)
-#   SFTP:             "sftp:user@nas:/backups/restic-repo"
-#   Amazon S3:        "s3:s3.amazonaws.com/bucket-name"
-#   Backblaze B2:     "b2:bucket-name:restic-repo"
-# Cloud backends need credentials — add them under restic_env.
+# Any Restic backend works (local path, sftp:, s3:, b2:, ...).
 restic_repository: "/mnt/usb-backup/restic-repo"
 
-# Extra environment variables for Restic (cloud credentials). Keep the values
-# in the vault. Example:
-# restic_env:
-#   B2_ACCOUNT_ID: "{{ vault_b2_account_id }}"
-#   B2_ACCOUNT_KEY: "{{ vault_b2_account_key }}"
+# Extra environment variables for Restic (cloud credentials, values in the vault).
 restic_env: {}
 
-# Locally attached backup drive. Remove (or comment out) this whole block if
-# you back up to a remote repository instead. 'fstype' defaults to ext4.
-backup_usb:
-  id: "UUID=9999-AAAA-BBBB-CCCC"
-  path: "/mnt/usb-backup"
-
-# Optional but strongly recommended: a monitoring URL that is pinged after
-# every successful backup, so you get alerted when backups stop working.
-# Create a free check at https://healthchecks.io and paste its ping URL here.
-# Leave empty to disable.
+# Pinged after every successful backup — leave empty to disable monitoring.
 backup_healthcheck_url: ""
 
 # --- System watchdog & maintenance ---
-# A daily watchdog checks disk space, disk health (SMART) and container
-# state. Give it its own ping URL (a second free healthchecks.io check) to
-# get alerted; leave empty to only log to /var/log/watchdog.log.
+# Daily check of disk space, disk health (SMART) and container state.
 system_healthcheck_url: ""
-
-# Alert when any filesystem is fuller than this percentage.
 disk_usage_threshold: 90
 
-# Reboot automatically when an update requires it (e.g. kernel security
-# patches — without a reboot they never take effect). Scheduled after the
-# nightly backup window. Set to false to handle reboots yourself.
+# Reboot automatically when an update requires it (after the backup window).
 auto_reboot: true
 auto_reboot_time: "06:30"
 
