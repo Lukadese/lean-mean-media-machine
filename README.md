@@ -1,7 +1,7 @@
 # Lean Mean Media Machine
 
-[![CI](https://github.com/Lukadese/lean-mean-media-machine/actions/workflows/ci.yml/badge.svg)](https://github.com/Lukadese/lean-mean-media-machine/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Lukadese/lean-mean-media-machine)](https://github.com/Lukadese/lean-mean-media-machine/releases)
+[![CI](https://github.com/jmdjr/lean-mean-media-machine/actions/workflows/ci.yml/badge.svg)](https://github.com/jmdjr/lean-mean-media-machine/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/jmdjr/lean-mean-media-machine)](https://github.com/jmdjr/lean-mean-media-machine/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A GitOps-based Infrastructure-as-Code setup for a fully automated, power-efficient 4K media server. Built and tuned on a low-power **Intel N100** box (comfortably handles up to ~4 simultaneous 4K viewers), but generic enough for any Debian machine — one disk or many, with or without a backup drive.
