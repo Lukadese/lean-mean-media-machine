@@ -7,7 +7,11 @@ services:
   jellyfin:
     devices:
       - /dev/dri:/dev/dri # Intel QuickSync
-    # Required so the PUID user can access /dev/dri (otherwise transcoding falls back to the CPU)
+    # Required so the PUID user can access /dev/dri (otherwise transcoding falls back to the CPU).
+    # Docker resolves group_add names against the group file INSIDE the container
+    # image, not the host's — and images typically have no 'render' group, so the
+    # daemon refuses to start the container. Numeric host GIDs work everywhere;
+    # Ansible writes RENDER_GID/VIDEO_GID into .env (see media_stack's env.j2).
     group_add:
-      - "render"
-      - "video"
+      - "${RENDER_GID}"
+      - "${VIDEO_GID}"

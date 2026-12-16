@@ -13,6 +13,23 @@
     - "{{ storage_merged }}/data/media/tv"
     - "{{ storage_merged }}/data/media/movies"
 
+# Docker resolves group_add names against the group file inside the container
+# image, not the host's, so the hwaccel overlay uses numeric GIDs instead.
+# Look them up on the host (they vary between distributions) for env.j2.
+- name: Look up the host GIDs of the render and video groups
+  ansible.builtin.getent:
+    database: group
+    key: "{{ item }}"
+  loop: [render, video]
+  when: hw_transcoding | bool
+  register: media_stack_gpu_groups
+
+- name: Expose the GPU group GIDs to the env template
+  ansible.builtin.set_fact:
+    media_stack_gpu_render_gid: "{{ media_stack_gpu_groups.results[0].ansible_facts.getent_group.render[1] }}"
+    media_stack_gpu_video_gid: "{{ media_stack_gpu_groups.results[1].ansible_facts.getent_group.video[1] }}"
+  when: hw_transcoding | bool
+
 - name: Generate the internal .env file for Docker
   ansible.builtin.template:
     src: env.j2
